@@ -68,7 +68,12 @@ npm run dev      # http://localhost:3000
 npm run build    # production build
 npm run start    # serve the production build
 npm run lint     # eslint
+npm run typecheck # next typegen + tsc --noEmit
 ```
+
+`typecheck` runs `next typegen` first because Next generates route and layout prop
+types into `.next/types`, which is gitignored — a bare `tsc --noEmit` on a fresh
+clone fails on the generated `LayoutProps` type.
 
 ## CI/CD
 

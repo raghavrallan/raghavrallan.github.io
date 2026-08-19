@@ -32,8 +32,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      # `next typegen` first: route and layout prop types are generated, not checked in.
       - name: Type check
-        run: npx tsc --noEmit
+        run: npm run typecheck
 
       - name: Build (server output — Vercel / Render target)
         run: npm run build
