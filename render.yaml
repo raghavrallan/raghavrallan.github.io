@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: raghav-rallan-portfolio
+    runtime: node
+    plan: starter
+    region: singapore
+    buildCommand: npm ci && npm run build
+    # Next.js reads PORT and binds 0.0.0.0, which is what Render requires.
+    startCommand: npm run start
+    healthCheckPath: /
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NEXT_PUBLIC_SITE_URL
+        sync: false
