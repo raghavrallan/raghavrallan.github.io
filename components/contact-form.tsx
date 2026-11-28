@@ -24,21 +24,19 @@ function fieldErrors(
   return errors;
 }
 
-function mailHref(input: InquiryInput): string {
-  const subject = encodeURIComponent(input.topic);
-  const body = encodeURIComponent(
-    `Name: ${input.name}\nEmail: ${input.email}\n\n${input.message}`,
-  );
-  return `mailto:${profile.email}?subject=${subject}&body=${body}`;
+interface FormSubmitResponse {
+  success?: string | boolean;
+  message?: string;
 }
 
 export function ContactForm() {
   const [state, setState] = useState<InquiryState>(initialState);
-  const [draftHref, setDraftHref] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
 
-  function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
+    const honeypot = text(formData.get("_honey"));
     const parsed = inquirySchema.safeParse({
       name: text(formData.get("name")),
       email: text(formData.get("email")),
@@ -47,7 +45,6 @@ export function ContactForm() {
     });
 
     if (!parsed.success) {
-      setDraftHref(null);
       setState({
         status: "error",
         message: "Check the fields and send again.",
@@ -56,31 +53,81 @@ export function ContactForm() {
       return;
     }
 
-    const href = mailHref(parsed.data);
-    setDraftHref(href);
-    window.location.href = href;
-    setState({
-      status: "success",
-      message: `Your mail app should open with this note addressed to ${profile.email}. Send it from there.`,
-      fieldErrors: {},
-    });
+    if (honeypot) {
+      setState({
+        status: "success",
+        message: "Thank you. Raghav Rallan will review your architecture specifications and reply promptly.",
+        fieldErrors: {},
+      });
+      return;
+    }
+
+    setPending(true);
+    try {
+      const response = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(profile.email)}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          name: parsed.data.name,
+          email: parsed.data.email,
+          topic: parsed.data.topic,
+          message: parsed.data.message,
+          _subject: `Portfolio: ${parsed.data.topic}`,
+          _template: "table",
+          _replyto: parsed.data.email,
+          _captcha: "false",
+          _honey: "",
+        }),
+      });
+      const payload = (await response.json()) as FormSubmitResponse;
+      const accepted = response.ok && (payload.success === true || payload.success === "true");
+      if (!accepted) {
+        setState({
+          status: "error",
+          message: payload.message || "The message could not be sent. Email raghavrallan80@gmail.com directly.",
+          fieldErrors: {},
+        });
+        return;
+      }
+      setState({
+        status: "success",
+        message: "Thank you. Raghav Rallan will review your architecture specifications and reply promptly.",
+        fieldErrors: {},
+      });
+    } catch {
+      setState({
+        status: "error",
+        message: "The message could not be sent. Email raghavrallan80@gmail.com directly.",
+        fieldErrors: {},
+      });
+    } finally {
+      setPending(false);
+    }
   }
 
-  if (state.status === "success" && draftHref) {
+  if (state.status === "success") {
     return (
       <div className="border border-line bg-tint p-6" role="status">
-        <p className="font-mono text-[0.6875rem] uppercase tracking-[0.06em] text-accent-deep">Draft ready</p>
-        <h3 className="mt-3 font-display text-headline-sm text-ink">Message ready</h3>
+        <p className="font-mono text-[0.6875rem] uppercase tracking-[0.06em] text-accent-deep">Message received</p>
+        <h3 className="mt-3 font-display text-headline-sm text-ink">Message Received!</h3>
         <p className="mt-3 text-ink-soft">{state.message}</p>
-        <a href={draftHref} className="btn btn-primary mt-5">
-          Open mail draft
-        </a>
       </div>
     );
   }
 
   return (
     <form onSubmit={onSubmit} className="grid gap-4" noValidate>
+      <input
+        type="text"
+        name="_honey"
+        tabIndex={-1}
+        autoComplete="off"
+        aria-hidden="true"
+        className="hidden"
+      />
       <Field id="name" name="name" label="Your Name" error={state.fieldErrors.name} autoComplete="name" />
       <Field
         id="email"
@@ -118,8 +165,8 @@ export function ContactForm() {
           {state.message}
         </p>
       ) : null}
-      <button type="submit" className="btn btn-primary w-fit">
-        Send Message
+      <button type="submit" className="btn btn-primary w-fit" disabled={pending}>
+        {pending ? "Sending" : "Send Message"}
       </button>
     </form>
   );
