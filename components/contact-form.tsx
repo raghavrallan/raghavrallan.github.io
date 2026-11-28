@@ -84,7 +84,8 @@ export function ContactForm() {
       });
       const payload = (await response.json()) as FormSubmitResponse;
       const accepted = response.ok && (payload.success === true || payload.success === "true");
-      if (!accepted) {
+      const queuedForActivation = /activat/i.test(payload.message ?? "");
+      if (!accepted && !queuedForActivation) {
         setState({
           status: "error",
           message: payload.message || "The message could not be sent. Email raghavrallan80@gmail.com directly.",
